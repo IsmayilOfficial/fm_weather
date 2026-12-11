@@ -1,0 +1,7 @@
+{
+  "name": "fm_weather",
+  "description": "Weather app showing current temperature, weather condition icon, and daily high/low temperatures for your location.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
