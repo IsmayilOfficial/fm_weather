@@ -1,161 +1,154 @@
-import { useCallback, useEffect, useState } from 'react';
-import WeatherDetails, { temperature } from './WeatherDetails';
+import { Info, LocateFixed } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ErrorState } from './components/ErrorState';
+import { Header } from './components/Header';
+import { HourlyForecast } from './components/HourlyForecast';
+import { LoadingSkeleton } from './components/LoadingSkeleton';
+import { SunriseSunset } from './components/SunriseSunset';
+import { WeatherHero } from './components/WeatherHero';
+import { WeatherMetrics } from './components/WeatherMetrics';
+import { WeeklyForecast } from './components/WeeklyForecast';
+import { useTheme } from './hooks/useTheme';
+import { useWeather } from './hooks/useWeather';
+import { TemperatureUnit } from './types/weather';
 
-type Coordinates = {
-  latitude: number;
-  longitude: number;
-};
+const UNIT_STORAGE_KEY = 'aurora_weather_unit';
 
-type CurrentWeather = {
-  temp: number;
-  description?: string;
-};
-
-const DEFAULT_COORDS: Coordinates = {
-  latitude: 51.5074,
-  longitude: -0.1278,
-};
-
-function mapWmoToOwmIcon(code: number, isDay: number): string {
-  const suffix = isDay ? 'd' : 'n';
-  if (code === 0) return `01${suffix}`;
-  if (code === 1 || code === 2) return `02${suffix}`;
-  if (code === 3) return `04${suffix}`;
-  if (code === 45 || code === 48) return `50${suffix}`;
-  if ((code >= 51 && code <= 57) || (code >= 80 && code <= 82)) return `09${suffix}`;
-  if (code >= 61 && code <= 67) return `10${suffix}`;
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return `13${suffix}`;
-  if (code >= 95 && code <= 99) return `11${suffix}`;
-  return `03${suffix}`;
+function getInitialUnit(): TemperatureUnit {
+  try {
+    const saved = localStorage.getItem(UNIT_STORAGE_KEY);
+    if (saved === 'C' || saved === 'F') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'C';
 }
 
 export default function App() {
-  const [location, setLocation] = useState<Coordinates | undefined>(undefined);
-  const [currentWeather, setCurrentWeather] = useState<CurrentWeather | undefined>(undefined);
-  const [dailyTemps, setDailyTemps] = useState<temperature | undefined>(undefined);
-  const [weatherIconLink, setWeatherIconLink] = useState<string | undefined>(undefined);
-  const [locationNotice, setLocationNotice] = useState<string | undefined>(undefined);
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
+  const { theme, toggleTheme } = useTheme();
+  const [unit, setUnit] = useState<TemperatureUnit>(getInitialUnit);
 
-  const getLocation = useCallback(() => {
-    setLocationNotice(undefined);
-    if (!('geolocation' in navigator)) {
-      setLocationNotice('Location is unavailable in this browser. Showing default location.');
-      setLocation(DEFAULT_COORDS);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
-      },
-      () => {
-        setLocationNotice('Location permission denied. Showing default location.');
-        setLocation(DEFAULT_COORDS);
-      },
-      { timeout: 6000 }
-    );
-  }, []);
+  const {
+    weather,
+    isLoading,
+    isRefreshing,
+    isLocating,
+    error,
+    geoNotice,
+    locateAndLoad,
+    selectCity,
+    refreshWeather,
+  } = useWeather();
 
   useEffect(() => {
-    getLocation();
-  }, [getLocation]);
-
-  useEffect(() => {
-    if (!location) return;
-
-    let cancelled = false;
-
-    async function getWeather(coords: Coordinates) {
-      setErrorMessage(undefined);
-      const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY as string | undefined;
-
-      if (apiKey && apiKey.trim().length > 0) {
-        try {
-          const response = await fetch(
-            `https://api.openweathermap.org/data/2.5/onecall?lat=${coords.latitude}&lon=${coords.longitude}&appid=${encodeURIComponent(apiKey.trim())}&units=metric`
-          );
-          if (response.ok) {
-            const weatherResponse = await response.json();
-            const { daily, current } = weatherResponse;
-            if (!cancelled && current && daily?.[0]) {
-              setCurrentWeather({ temp: current.temp });
-              setDailyTemps({
-                low: daily[0].temp.min,
-                high: daily[0].temp.max,
-              });
-              setWeatherIconLink(
-                `https://openweathermap.org/img/wn/${current.weather[0].icon}@2x.png`
-              );
-              return;
-            }
-          }
-        } catch {
-          // Fall through to Open-Meteo when OpenWeather OneCall fails or is unavailable
-        }
-      }
-
-      try {
-        const meteoRes = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${coords.latitude}&longitude=${coords.longitude}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto`
-        );
-        if (!meteoRes.ok) {
-          throw new Error('Weather request failed');
-        }
-        const data = await meteoRes.json();
-        if (!cancelled) {
-          const temp = data.current?.temperature_2m;
-          const code = data.current?.weather_code ?? 0;
-          const isDay = data.current?.is_day ?? 1;
-          const minTemp = data.daily?.temperature_2m_min?.[0] ?? 0;
-          const maxTemp = data.daily?.temperature_2m_max?.[0] ?? 0;
-          const iconCode = mapWmoToOwmIcon(code, isDay);
-
-          setCurrentWeather({ temp });
-          setDailyTemps({ low: minTemp, high: maxTemp });
-          setWeatherIconLink(`https://openweathermap.org/img/wn/${iconCode}@2x.png`);
-        }
-      } catch {
-        if (!cancelled) {
-          setErrorMessage('Unable to fetch weather data right now.');
-        }
-      }
+    try {
+      localStorage.setItem(UNIT_STORAGE_KEY, unit);
+    } catch {
+      // Ignore storage errors
     }
+  }, [unit]);
 
-    getWeather(location);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [location]);
+  const atmosphereDataAttr = weather?.current.condition.category ?? 'clear';
+  const isDayAttr = weather ? (weather.current.condition.isDay ? 'day' : 'night') : 'day';
 
   return (
-    <main className="app-container">
-      <p className="current-temp">
-        {currentWeather?.temp !== undefined ? `${currentWeather.temp}°C` : 'Loading...'}
-      </p>
+    <div className="aurora-shell" data-condition={atmosphereDataAttr} data-time={isDayAttr}>
+      <div className="ambient-backdrop" aria-hidden="true">
+        <div className="ambient-orb orb-one" />
+        <div className="ambient-orb orb-two" />
+      </div>
 
-      {weatherIconLink ? (
-        <img className="weather-icon" src={weatherIconLink} alt="Current weather icon" />
-      ) : (
-        <div className="weather-icon-placeholder" aria-hidden="true">
-          {errorMessage ?? 'Fetching weather...'}
-        </div>
-      )}
+      <Header
+        currentLocationName={weather?.location.name}
+        unit={unit}
+        onUnitChange={setUnit}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onUseGps={locateAndLoad}
+        onRefresh={refreshWeather}
+        onSelectCity={selectCity}
+        isLocating={isLocating}
+        isRefreshing={isRefreshing}
+      />
 
-      <WeatherDetails temp={dailyTemps || { high: 0, low: 0 }} />
+      <main className="aurora-main">
+        {geoNotice && (
+          <div className="notice-banner" role="status">
+            <div className="notice-content">
+              <Info size={16} className="notice-icon" aria-hidden="true" />
+              <span>{geoNotice}</span>
+            </div>
+            <button
+              type="button"
+              className="notice-action"
+              onClick={locateAndLoad}
+              disabled={isLocating}
+            >
+              <LocateFixed size={14} aria-hidden="true" />
+              <span>Retry GPS</span>
+            </button>
+          </div>
+        )}
 
-      {locationNotice && (
-        <p className="location-note">
-          {locationNotice}
-          <button type="button" className="retry-button" onClick={getLocation}>
-            Retry location
-          </button>
-        </p>
-      )}
-    </main>
+        {isLoading && !weather ? (
+          <LoadingSkeleton />
+        ) : error && !weather ? (
+          <ErrorState message={error} onRetry={refreshWeather} onUseGps={locateAndLoad} />
+        ) : weather ? (
+          <div className="dashboard-flow">
+            {error && (
+              <div className="notice-banner" role="alert">
+                <div className="notice-content">
+                  <Info size={16} className="notice-icon" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+                <button type="button" className="notice-action" onClick={refreshWeather}>
+                  <span>Retry</span>
+                </button>
+              </div>
+            )}
+
+            <WeatherHero weather={weather} unit={unit} />
+
+            <HourlyForecast hourly={weather.hourly} unit={unit} />
+
+            <div className="dashboard-columns">
+              <div className="col-primary">
+                <WeeklyForecast
+                  daily={weather.daily}
+                  currentTempC={weather.current.tempC}
+                  unit={unit}
+                />
+              </div>
+
+              <div className="col-secondary">
+                <WeatherMetrics current={weather.current} unit={unit} />
+                <SunriseSunset
+                  sunriseIso={weather.today.sunriseIso}
+                  sunsetIso={weather.today.sunsetIso}
+                  utcOffsetSeconds={weather.location.utcOffsetSeconds}
+                />
+              </div>
+            </div>
+
+            <footer className="aurora-footer">
+              <span>Aurora Weather</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Source: {weather.source === 'openweather' ? 'OpenWeather' : 'Open-Meteo'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                Updated{' '}
+                {new Date(weather.fetchedAt).toLocaleTimeString([], {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </span>
+            </footer>
+          </div>
+        ) : null}
+      </main>
+    </div>
   );
 }

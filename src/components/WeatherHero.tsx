@@ -1,0 +1,97 @@
+import { ArrowDown, ArrowUp, MapPin, Navigation } from 'lucide-react';
+import { TemperatureUnit, WeatherBundle } from '../types/weather';
+import { formatTemp, getLocationNowDate } from '../utils/temperature';
+import { getHeroAtmosphereClass } from '../utils/weatherConditions';
+import { WeatherIcon } from './WeatherIcon';
+
+interface WeatherHeroProps {
+  weather: WeatherBundle;
+  unit: TemperatureUnit;
+}
+
+export function WeatherHero({ weather, unit }: WeatherHeroProps) {
+  const { location, current, today } = weather;
+  const atmosphereClass = getHeroAtmosphereClass(current.condition);
+  const localNow = getLocationNowDate(location.utcOffsetSeconds);
+
+  const formattedDate = localNow.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+  const formattedTime = localNow.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+  const subtitleParts = [location.region, location.country].filter(Boolean).join(', ');
+
+  return (
+    <section className={`hero-card ${atmosphereClass}`} aria-label="Current weather overview">
+      <div className="hero-ambient-layer" aria-hidden="true" />
+      <div className="hero-grid">
+        <div className="hero-main">
+          <div className="hero-location-block">
+            <div className="hero-location-row">
+              {location.isCurrentGps ? (
+                <Navigation size={15} className="hero-pin-icon" aria-hidden="true" />
+              ) : (
+                <MapPin size={15} className="hero-pin-icon" aria-hidden="true" />
+              )}
+              <h1 className="hero-city">{location.name}</h1>
+            </div>
+            <div className="hero-meta-line">
+              {subtitleParts && (
+                <>
+                  <span>{subtitleParts}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{formattedDate}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{formattedTime}</span>
+            </div>
+          </div>
+
+          <div className="hero-temp-row">
+            <span key={`${Math.round(current.tempC)}-${unit}`} className="hero-temp tabular-nums">
+              {formatTemp(current.tempC, unit)}
+            </span>
+            <div className="hero-condition-stack">
+              <p className="hero-condition-title">{current.condition.label}</p>
+              <p className="hero-condition-desc">{current.condition.description}</p>
+            </div>
+          </div>
+
+          <div className="hero-extremes">
+            <span className="hero-extreme-item tabular-nums">
+              <ArrowUp size={15} className="extreme-high-icon" aria-hidden="true" />
+              <span>High {formatTemp(today.highC, unit)}</span>
+            </span>
+            <span className="hero-dot" aria-hidden="true">
+              ·
+            </span>
+            <span className="hero-extreme-item tabular-nums">
+              <ArrowDown size={15} className="extreme-low-icon" aria-hidden="true" />
+              <span>Low {formatTemp(today.lowC, unit)}</span>
+            </span>
+            {typeof current.feelsLikeC === 'number' && (
+              <>
+                <span className="hero-dot" aria-hidden="true">
+                  ·
+                </span>
+                <span className="hero-extreme-item tabular-nums">
+                  Feels like {formatTemp(current.feelsLikeC, unit)}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="hero-visual">
+          <WeatherIcon condition={current.condition} variant="hero" />
+        </div>
+      </div>
+    </section>
+  );
+}

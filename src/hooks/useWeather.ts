@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { GeocodingResult, LocationInfo, WeatherBundle } from '../types/weather';
+import { reverseGeocode } from '../services/geocoding';
+import { fetchWeatherBundle } from '../services/weatherApi';
+import { FALLBACK_LOCATION, useGeolocation } from './useGeolocation';
+
+export interface ActiveTarget {
+  latitude: number;
+  longitude: number;
+  knownLocation?: Partial<LocationInfo>;
+  isCurrentGps?: boolean;
+}
+
+export function useWeather() {
+  const [weather, setWeather] = useState<WeatherBundle | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [activeTarget, setActiveTarget] = useState<ActiveTarget | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const { isLocating, geoNotice, clearNotice, requestCurrentPosition } = useGeolocation();
+
+  const loadWeatherForTarget = useCallback(
+    async (target: ActiveTarget, asRefresh = false) => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      if (asRefresh && weather) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setError(null);
+
+      try {
+        const needsReverseGeo = !target.knownLocation?.name;
+        const [bundle, resolvedPlace] = await Promise.all([
+          fetchWeatherBundle({
+            latitude: target.latitude,
+            longitude: target.longitude,
+            knownLocation: target.knownLocation,
+            isCurrentGps: target.isCurrentGps,
+            signal: controller.signal,
+          }),
+          needsReverseGeo
+            ? reverseGeocode(target.latitude, target.longitude, controller.signal)
+            : Promise.resolve(null),
+        ]);
+
+        if (controller.signal.aborted) return;
+
+        if (resolvedPlace) {
+          bundle.location = {
+            ...bundle.location,
+            name: resolvedPlace.name,
+            region: resolvedPlace.region ?? bundle.location.region,
+            country: resolvedPlace.country ?? bundle.location.country,
+          };
+        }
+
+        setWeather(bundle);
+        setActiveTarget({
+          latitude: target.latitude,
+          longitude: target.longitude,
+          knownLocation: bundle.location,
+          isCurrentGps: target.isCurrentGps,
+        });
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return;
+        setError('Could not retrieve live weather data. Please check your connection and try again.');
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [weather]
+  );
+
+  const locateAndLoad = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    const result = await requestCurrentPosition();
+    const target: ActiveTarget = result.isFallback
+      ? {
+          latitude: FALLBACK_LOCATION.latitude,
+          longitude: FALLBACK_LOCATION.longitude,
+          knownLocation: {
+            name: FALLBACK_LOCATION.name,
+            region: FALLBACK_LOCATION.region,
+            country: FALLBACK_LOCATION.country,
+          },
+          isCurrentGps: false,
+        }
+      : {
+          latitude: result.coords.latitude,
+          longitude: result.coords.longitude,
+          isCurrentGps: true,
+        };
+
+    await loadWeatherForTarget(target, false);
+  }, [loadWeatherForTarget, requestCurrentPosition]);
+
+  const selectCity = useCallback(
+    async (city: GeocodingResult) => {
+      clearNotice();
+      await loadWeatherForTarget(
+        {
+          latitude: city.latitude,
+          longitude: city.longitude,
+          knownLocation: {
+            name: city.name,
+            region: city.region,
+            country: city.country,
+            timezone: city.timezone,
+          },
+          isCurrentGps: false,
+        },
+        Boolean(weather)
+      );
+    },
+    [clearNotice, loadWeatherForTarget, weather]
+  );
+
+  const refreshWeather = useCallback(async () => {
+    if (!activeTarget) {
+      await locateAndLoad();
+      return;
+    }
+    await loadWeatherForTarget(activeTarget, true);
+  }, [activeTarget, loadWeatherForTarget, locateAndLoad]);
+
+  useEffect(() => {
+    locateAndLoad();
+    return () => {
+      abortRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return {
+    weather,
+    isLoading,
+    isRefreshing,
+    isLocating,
+    error,
+    geoNotice,
+    locateAndLoad,
+    selectCity,
+    refreshWeather,
+  };
+}
