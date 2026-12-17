@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, MapPin, Navigation } from 'lucide-react';
-import { TemperatureUnit, WeatherBundle } from '../types/weather';
+import { ArrowDown, ArrowUp, Bookmark, MapPin, Navigation } from 'lucide-react';
+import { LocationInfo, TemperatureUnit, WeatherBundle } from '../types/weather';
 import { formatTemp, getLocationNowDate } from '../utils/temperature';
 import { getHeroAtmosphereClass } from '../utils/weatherConditions';
 import { WeatherIcon } from './WeatherIcon';
@@ -7,9 +7,11 @@ import { WeatherIcon } from './WeatherIcon';
 interface WeatherHeroProps {
   weather: WeatherBundle;
   unit: TemperatureUnit;
+  isFavorite: boolean;
+  onToggleFavorite: (location: LocationInfo) => void;
 }
 
-export function WeatherHero({ weather, unit }: WeatherHeroProps) {
+export function WeatherHero({ weather, unit, isFavorite, onToggleFavorite }: WeatherHeroProps) {
   const { location, current, today } = weather;
   const atmosphereClass = getHeroAtmosphereClass(current.condition);
   const localNow = getLocationNowDate(location.utcOffsetSeconds);
@@ -39,6 +41,24 @@ export function WeatherHero({ weather, unit }: WeatherHeroProps) {
                 <MapPin size={15} className="hero-pin-icon" aria-hidden="true" />
               )}
               <h1 className="hero-city">{location.name}</h1>
+              <button
+                type="button"
+                className={`hero-favorite-btn ${isFavorite ? 'is-saved' : ''}`}
+                onClick={() => onToggleFavorite(location)}
+                aria-pressed={isFavorite}
+                aria-label={
+                  isFavorite
+                    ? `Remove ${location.name} from favorites`
+                    : `Save ${location.name} to favorites`
+                }
+                title={isFavorite ? 'Saved in favorites' : 'Save to favorites'}
+              >
+                <Bookmark
+                  size={16}
+                  fill={isFavorite ? 'currentColor' : 'none'}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
             <div className="hero-meta-line">
               {subtitleParts && (

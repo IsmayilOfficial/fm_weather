@@ -94,3 +94,20 @@ export interface WeatherBundle {
   hourly: HourlyPoint[];
   daily: DailyForecastItem[];
 }
+
+export interface FavoriteCity {
+  id: string;
+  name: string;
+  region?: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+  timezone?: string;
+  savedAt: string;
+}
+
+export interface FavoriteWeatherSnapshot {
+  tempC: number;
+  condition: WeatherCondition;
+  fetchedAt: number;
+}

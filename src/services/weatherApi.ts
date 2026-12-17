@@ -1,5 +1,7 @@
 import {
   DailyForecastItem,
+  FavoriteCity,
+  FavoriteWeatherSnapshot,
   HourlyPoint,
   LocationInfo,
   WeatherBundle,
@@ -288,4 +290,54 @@ export async function fetchWeatherBundle(params: FetchWeatherParams): Promise<We
   }
 
   return fetchFromOpenMeteo(params);
+}
+
+const snapshotCache = new Map<string, FavoriteWeatherSnapshot>();
+const SNAPSHOT_TTL_MS = 3 * 60 * 1000;
+
+export async function fetchFavoriteSnapshots(
+  favorites: FavoriteCity[],
+  signal?: AbortSignal
+): Promise<Record<string, FavoriteWeatherSnapshot>> {
+  const now = Date.now();
+  const output: Record<string, FavoriteWeatherSnapshot> = {};
+  const missing: FavoriteCity[] = [];
+
+  for (const fav of favorites) {
+    const cached = snapshotCache.get(fav.id);
+    if (cached && now - cached.fetchedAt < SNAPSHOT_TTL_MS) {
+      output[fav.id] = cached;
+    } else {
+      missing.push(fav);
+    }
+  }
+
+  if (missing.length === 0) return output;
+
+  const lats = missing.map((f) => f.latitude.toFixed(4)).join(',');
+  const lons = missing.map((f) => f.longitude.toFixed(4)).join(',');
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,weather_code,is_day&timezone=auto`;
+
+  const res = await fetch(url, { signal });
+  if (!res.ok) return output;
+
+  const raw = await res.json();
+  const list: Array<{
+    current?: { temperature_2m: number; weather_code: number; is_day: number };
+  }> = Array.isArray(raw) ? raw : [raw];
+
+  missing.forEach((fav, idx) => {
+    const current = list[idx]?.current;
+    if (current && typeof current.temperature_2m === 'number') {
+      const snap: FavoriteWeatherSnapshot = {
+        tempC: current.temperature_2m,
+        condition: mapWmoCondition(current.weather_code ?? 0, (current.is_day ?? 1) === 1),
+        fetchedAt: Date.now(),
+      };
+      snapshotCache.set(fav.id, snap);
+      output[fav.id] = snap;
+    }
+  });
+
+  return output;
 }

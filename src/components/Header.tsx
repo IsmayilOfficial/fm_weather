@@ -1,10 +1,21 @@
 import { LocateFixed, RefreshCw } from 'lucide-react';
-import { GeocodingResult, TemperatureUnit, ThemeMode } from '../types/weather';
+import {
+  FavoriteCity,
+  GeocodingResult,
+  LocationInfo,
+  TemperatureUnit,
+  ThemeMode,
+} from '../types/weather';
+import { FavoritesMenu } from './FavoritesMenu';
 import { LocationSearch } from './LocationSearch';
 import { ThemeToggle } from './ThemeToggle';
 
 interface HeaderProps {
-  currentLocationName?: string;
+  currentLocation?: LocationInfo;
+  favorites: FavoriteCity[];
+  isCurrentSaved: boolean;
+  onToggleFavorite: (location: LocationInfo) => void;
+  onRemoveFavorite: (id: string) => void;
   unit: TemperatureUnit;
   onUnitChange: (unit: TemperatureUnit) => void;
   theme: ThemeMode;
@@ -17,7 +28,11 @@ interface HeaderProps {
 }
 
 export function Header({
-  currentLocationName,
+  currentLocation,
+  favorites,
+  isCurrentSaved,
+  onToggleFavorite,
+  onRemoveFavorite,
   unit,
   onUnitChange,
   theme,
@@ -66,10 +81,20 @@ export function Header({
         </div>
 
         <div className="header-search-slot">
-          <LocationSearch onSelectCity={onSelectCity} currentLocationName={currentLocationName} />
+          <LocationSearch onSelectCity={onSelectCity} currentLocationName={currentLocation?.name} />
         </div>
 
         <div className="header-actions">
+          <FavoritesMenu
+            favorites={favorites}
+            currentLocation={currentLocation}
+            isCurrentSaved={isCurrentSaved}
+            unit={unit}
+            onSelectCity={onSelectCity}
+            onToggleCurrent={onToggleFavorite}
+            onRemoveFavorite={onRemoveFavorite}
+          />
+
           <button
             type="button"
             className="action-button"

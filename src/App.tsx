@@ -8,6 +8,7 @@ import { SunriseSunset } from './components/SunriseSunset';
 import { WeatherHero } from './components/WeatherHero';
 import { WeatherMetrics } from './components/WeatherMetrics';
 import { WeeklyForecast } from './components/WeeklyForecast';
+import { useFavorites } from './hooks/useFavorites';
 import { useTheme } from './hooks/useTheme';
 import { useWeather } from './hooks/useWeather';
 import { TemperatureUnit } from './types/weather';
@@ -27,6 +28,7 @@ function getInitialUnit(): TemperatureUnit {
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [unit, setUnit] = useState<TemperatureUnit>(getInitialUnit);
+  const { favorites, isFavorite, removeFavorite, toggleFavorite } = useFavorites();
 
   const {
     weather,
@@ -59,7 +61,11 @@ export default function App() {
       </div>
 
       <Header
-        currentLocationName={weather?.location.name}
+        currentLocation={weather?.location}
+        favorites={favorites}
+        isCurrentSaved={isFavorite(weather?.location)}
+        onToggleFavorite={toggleFavorite}
+        onRemoveFavorite={removeFavorite}
         unit={unit}
         onUnitChange={setUnit}
         theme={theme}
@@ -108,7 +114,12 @@ export default function App() {
               </div>
             )}
 
-            <WeatherHero weather={weather} unit={unit} />
+            <WeatherHero
+              weather={weather}
+              unit={unit}
+              isFavorite={isFavorite(weather.location)}
+              onToggleFavorite={toggleFavorite}
+            />
 
             <HourlyForecast hourly={weather.hourly} unit={unit} />
 
