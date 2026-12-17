@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Bookmark, MapPin, Navigation } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, MapPin, Navigation, Radar } from 'lucide-react';
 import { LocationInfo, TemperatureUnit, WeatherBundle } from '../types/weather';
 import { formatTemp, getLocationNowDate } from '../utils/temperature';
 import { getHeroAtmosphereClass } from '../utils/weatherConditions';
@@ -9,9 +9,16 @@ interface WeatherHeroProps {
   unit: TemperatureUnit;
   isFavorite: boolean;
   onToggleFavorite: (location: LocationInfo) => void;
+  onOpenRadar: () => void;
 }
 
-export function WeatherHero({ weather, unit, isFavorite, onToggleFavorite }: WeatherHeroProps) {
+export function WeatherHero({
+  weather,
+  unit,
+  isFavorite,
+  onToggleFavorite,
+  onOpenRadar,
+}: WeatherHeroProps) {
   const { location, current, today } = weather;
   const atmosphereClass = getHeroAtmosphereClass(current.condition);
   const localNow = getLocationNowDate(location.utcOffsetSeconds);
@@ -105,6 +112,13 @@ export function WeatherHero({ weather, unit, isFavorite, onToggleFavorite }: Wea
                 </span>
               </>
             )}
+          </div>
+
+          <div className="hero-actions-row">
+            <button type="button" className="hero-radar-btn" onClick={onOpenRadar}>
+              <Radar size={15} aria-hidden="true" />
+              <span>Interactive Radar &amp; Wind Map</span>
+            </button>
           </div>
         </div>
 

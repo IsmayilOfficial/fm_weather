@@ -7,6 +7,7 @@ import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { SunriseSunset } from './components/SunriseSunset';
 import { WeatherHero } from './components/WeatherHero';
 import { WeatherMetrics } from './components/WeatherMetrics';
+import { WeatherRadarModal } from './components/WeatherRadarModal';
 import { WeeklyForecast } from './components/WeeklyForecast';
 import { useFavorites } from './hooks/useFavorites';
 import { useTheme } from './hooks/useTheme';
@@ -28,6 +29,7 @@ function getInitialUnit(): TemperatureUnit {
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [unit, setUnit] = useState<TemperatureUnit>(getInitialUnit);
+  const [isRadarOpen, setIsRadarOpen] = useState(false);
   const { favorites, isFavorite, removeFavorite, toggleFavorite } = useFavorites();
 
   const {
@@ -72,9 +74,11 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onUseGps={locateAndLoad}
         onRefresh={refreshWeather}
+        onOpenRadar={() => setIsRadarOpen(true)}
         onSelectCity={selectCity}
         isLocating={isLocating}
         isRefreshing={isRefreshing}
+        hasWeather={Boolean(weather)}
       />
 
       <main className="aurora-main">
@@ -119,6 +123,7 @@ export default function App() {
               unit={unit}
               isFavorite={isFavorite(weather.location)}
               onToggleFavorite={toggleFavorite}
+              onOpenRadar={() => setIsRadarOpen(true)}
             />
 
             <HourlyForecast hourly={weather.hourly} unit={unit} />
@@ -160,6 +165,17 @@ export default function App() {
           </div>
         ) : null}
       </main>
+
+      {weather && (
+        <WeatherRadarModal
+          isOpen={isRadarOpen}
+          onClose={() => setIsRadarOpen(false)}
+          location={weather.location}
+          currentTempC={weather.current.tempC}
+          theme={theme}
+          unit={unit}
+        />
+      )}
     </div>
   );
 }

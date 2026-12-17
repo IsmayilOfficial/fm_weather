@@ -1,4 +1,4 @@
-import { LocateFixed, RefreshCw } from 'lucide-react';
+import { LocateFixed, Radar, RefreshCw } from 'lucide-react';
 import {
   FavoriteCity,
   GeocodingResult,
@@ -22,9 +22,11 @@ interface HeaderProps {
   onToggleTheme: () => void;
   onUseGps: () => void;
   onRefresh: () => void;
+  onOpenRadar: () => void;
   onSelectCity: (city: GeocodingResult) => void;
   isLocating: boolean;
   isRefreshing: boolean;
+  hasWeather: boolean;
 }
 
 export function Header({
@@ -39,9 +41,11 @@ export function Header({
   onToggleTheme,
   onUseGps,
   onRefresh,
+  onOpenRadar,
   onSelectCity,
   isLocating,
   isRefreshing,
+  hasWeather,
 }: HeaderProps) {
   return (
     <header className="aurora-header">
@@ -94,6 +98,18 @@ export function Header({
             onToggleCurrent={onToggleFavorite}
             onRemoveFavorite={onRemoveFavorite}
           />
+
+          <button
+            type="button"
+            className="action-button"
+            onClick={onOpenRadar}
+            disabled={!hasWeather}
+            aria-label="Open interactive weather radar map"
+            title="Open weather radar map"
+          >
+            <Radar size={16} aria-hidden="true" />
+            <span className="action-label">Radar</span>
+          </button>
 
           <button
             type="button"

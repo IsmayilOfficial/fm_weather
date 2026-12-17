@@ -994,6 +994,34 @@ input {
   color: var(--text-muted);
 }
 
+.hero-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero-radar-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
+}
+
+.hero-radar-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
 .hero-visual {
   display: flex;
   align-items: center;
@@ -1757,6 +1785,352 @@ input {
 }
 
 /* ==========================================================================
+   Interactive Weather Radar Modal (Leaflet)
+   ========================================================================== */
+
+.radar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.radar-modal {
+  width: 100%;
+  max-width: 1120px;
+  height: min(84vh, 760px);
+  border-radius: 26px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-dropdown);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.radar-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-glass);
+}
+
+.radar-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.radar-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.radar-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-layer-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+}
+
+.radar-toggle-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.radar-toggle-btn:hover {
+  color: var(--text-primary);
+}
+
+.radar-toggle-btn.is-active {
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
+}
+
+.radar-close-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.radar-close-btn:hover {
+  background: var(--surface-glass-hover);
+  border-color: var(--border-strong);
+}
+
+.radar-map-stage {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  background: var(--bg-canvas);
+}
+
+.radar-leaflet-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.radar-map-controls {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radar-ctrl-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface-solid) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.radar-ctrl-btn:hover {
+  border-color: var(--accent-primary);
+  background: var(--surface-solid);
+}
+
+.radar-legends {
+  position: absolute;
+  left: 14px;
+  bottom: 24px;
+  z-index: 400;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.radar-legend-card {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-solid) 84%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.legend-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.legend-scale {
+  width: 58px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.precip-scale {
+  background: linear-gradient(90deg, #38bdf8 0%, #3b82f6 38%, #a855f7 72%, #ec4899 100%);
+}
+
+.wind-scale {
+  background: linear-gradient(90deg, #38bdf8 0%, #2dd4bf 38%, #fbbf24 72%, #fb7185 100%);
+}
+
+.legend-minmax {
+  color: var(--text-muted);
+}
+
+/* Custom Leaflet City Marker & Wind Vectors */
+.radar-city-marker,
+.radar-wind-marker {
+  background: transparent;
+  border: none;
+}
+
+.radar-city-pin {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-city-pulse {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.35);
+  animation: pulseSoft 2.4s ease-in-out infinite;
+}
+
+.radar-city-core {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #38bdf8;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(2, 6, 23, 0.55);
+}
+
+.wind-vector-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 1px 4px rgba(2, 6, 23, 0.6));
+  cursor: pointer;
+}
+
+.wind-vector-speed {
+  margin-top: -3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--surface-solid) 78%, transparent);
+  padding: 0 4px;
+  border-radius: 4px;
+  line-height: 1.3;
+}
+
+.leaflet-tooltip.radar-tooltip {
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-dropdown);
+}
+
+.leaflet-tooltip-top.radar-tooltip::before {
+  border-top-color: var(--border-strong);
+}
+
+.radar-modal-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-glass);
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+}
+
+.radar-timeline {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.radar-play-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.radar-scrubber {
+  flex: 1;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.radar-time-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.radar-frame-kind {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.radar-frame-kind.is-live {
+  color: var(--accent-primary);
+}
+
+.radar-footer-status {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
    Animations & Reduced Motion
    ========================================================================== */
 
@@ -2065,6 +2439,54 @@ input {
   .notice-banner {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .radar-backdrop {
+    padding: 0;
+  }
+
+  .radar-modal {
+    height: 100dvh;
+    max-width: none;
+    border-radius: 0;
+    border: none;
+  }
+
+  .radar-modal-header {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .radar-layer-toggles {
+    order: 3;
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .radar-toggle-btn {
+    flex: 1;
+    justify-content: center;
+    height: 38px;
+  }
+
+  .radar-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .radar-ctrl-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .radar-legends {
+    bottom: 28px;
+    left: 10px;
+  }
+
+  .radar-modal-footer {
+    padding: 10px 14px;
   }
 }
 
