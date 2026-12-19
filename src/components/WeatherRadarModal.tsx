@@ -11,13 +11,22 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isSameCoords } from '../hooks/useFavorites';
 import {
   fetchRainViewerFrames,
   fetchWindGrid,
   RadarFrame,
   WindGridPoint,
 } from '../services/radarApi';
-import { LocationInfo, TemperatureUnit, ThemeMode } from '../types/weather';
+import { fetchFavoriteSnapshots } from '../services/weatherApi';
+import {
+  FavoriteCity,
+  FavoriteWeatherSnapshot,
+  GeocodingResult,
+  LocationInfo,
+  TemperatureUnit,
+  ThemeMode,
+} from '../types/weather';
 import { formatTemp, formatWindSpeed, getCompassDirection } from '../utils/temperature';
 
 interface WeatherRadarModalProps {
@@ -25,8 +34,19 @@ interface WeatherRadarModalProps {
   onClose: () => void;
   location: LocationInfo;
   currentTempC: number;
+  favorites: FavoriteCity[];
+  onSelectCity: (city: GeocodingResult) => void;
   theme: ThemeMode;
   unit: TemperatureUnit;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function getWindColor(speedMs: number): string {
@@ -51,6 +71,8 @@ export function WeatherRadarModal({
   onClose,
   location,
   currentTempC,
+  favorites,
+  onSelectCity,
   theme,
   unit,
 }: WeatherRadarModalProps) {
@@ -60,6 +82,7 @@ export function WeatherRadarModal({
   const radarLayerRef = useRef<L.TileLayer | null>(null);
   const owmWindLayerRef = useRef<L.TileLayer | null>(null);
   const windVectorLayerRef = useRef<L.LayerGroup | null>(null);
+  const favoritePinsLayerRef = useRef<L.LayerGroup | null>(null);
   const cityMarkerRef = useRef<L.Marker | null>(null);
 
   const [showPrecipitation, setShowPrecipitation] = useState(true);
@@ -72,6 +95,7 @@ export function WeatherRadarModal({
   const [isLoadingRadar, setIsLoadingRadar] = useState(false);
   const [windPoints, setWindPoints] = useState<WindGridPoint[]>([]);
   const [isLoadingWind, setIsLoadingWind] = useState(false);
+  const [favoriteSnapshots, setFavoriteSnapshots] = useState<Record<string, FavoriteWeatherSnapshot>>({});
 
   // Close on Escape and lock background scroll while open
   useEffect(() => {
@@ -123,6 +147,24 @@ export function WeatherRadarModal({
 
     return () => controller.abort();
   }, [isOpen]);
+
+  // Fetch live temperature snapshots for saved favorite city pins
+  useEffect(() => {
+    if (!isOpen || favorites.length === 0) return;
+    const controller = new AbortController();
+
+    fetchFavoriteSnapshots(favorites, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setFavoriteSnapshots((prev) => ({ ...prev, ...data }));
+        }
+      })
+      .catch(() => {
+        // Favorite pins still render without temp if snapshot fetch fails
+      });
+
+    return () => controller.abort();
+  }, [isOpen, favorites]);
 
   // Play / Pause radar animation loop
   useEffect(() => {
@@ -178,6 +220,7 @@ export function WeatherRadarModal({
 
     mapRef.current = map;
     windVectorLayerRef.current = L.layerGroup().addTo(map);
+    favoritePinsLayerRef.current = L.layerGroup().addTo(map);
 
     let moveAbort: AbortController | null = null;
     let moveTimer: number | null = null;
@@ -211,6 +254,7 @@ export function WeatherRadarModal({
       radarLayerRef.current = null;
       owmWindLayerRef.current = null;
       windVectorLayerRef.current = null;
+      favoritePinsLayerRef.current = null;
       cityMarkerRef.current = null;
     };
   }, [isOpen, location.latitude, location.longitude, loadWindForCurrentBounds]);
@@ -255,8 +299,8 @@ export function WeatherRadarModal({
       iconAnchor: [12, 12],
     });
 
-    const marker = L.marker([location.latitude, location.longitude], { icon: cityIcon })
-      .bindTooltip(`${location.name} · ${formatTemp(currentTempC, unit)}`, {
+    const marker = L.marker([location.latitude, location.longitude], { icon: cityIcon, zIndexOffset: 200 })
+      .bindTooltip(`${escapeHtml(location.name)} · ${formatTemp(currentTempC, unit)}`, {
         direction: 'top',
         offset: [0, -10],
         className: 'radar-tooltip',
@@ -265,6 +309,57 @@ export function WeatherRadarModal({
 
     cityMarkerRef.current = marker;
   }, [isOpen, location.latitude, location.longitude, location.name, currentTempC, unit]);
+
+  // Sync saved favorite city pins on map
+  useEffect(() => {
+    const map = mapRef.current;
+    const pinGroup = favoritePinsLayerRef.current;
+    if (!map || !pinGroup) return;
+
+    pinGroup.clearLayers();
+
+    favorites.forEach((fav) => {
+      if (isSameCoords(fav, location)) return;
+      const snap = favoriteSnapshots[fav.id];
+      const tempLabel = snap ? formatTemp(snap.tempC, unit) : '';
+      const safeName = escapeHtml(fav.name);
+
+      const icon = L.divIcon({
+        className: 'radar-fav-marker',
+        html: `
+          <div class="radar-fav-pin" title="${safeName}">
+            <span class="radar-fav-dot"></span>
+            <span class="radar-fav-label">${safeName}${tempLabel ? ` <strong>${tempLabel}</strong>` : ''}</span>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+
+      const tooltipText = snap
+        ? `${safeName} · ${formatTemp(snap.tempC, unit)} · ${escapeHtml(snap.condition.label)} (Click to switch)`
+        : `${safeName} · Saved city (Click to switch)`;
+
+      L.marker([fav.latitude, fav.longitude], { icon, zIndexOffset: 100 })
+        .bindTooltip(tooltipText, {
+          direction: 'top',
+          offset: [0, -14],
+          className: 'radar-tooltip',
+        })
+        .on('click', () => {
+          onSelectCity({
+            id: fav.id,
+            name: fav.name,
+            region: fav.region,
+            country: fav.country,
+            latitude: fav.latitude,
+            longitude: fav.longitude,
+            timezone: fav.timezone,
+          });
+        })
+        .addTo(pinGroup);
+    });
+  }, [isOpen, favorites, favoriteSnapshots, location, unit, onSelectCity]);
 
   // Sync RainViewer / OpenWeather precipitation tile overlay
   useEffect(() => {
@@ -490,6 +585,12 @@ export function WeatherRadarModal({
                 <span className="legend-minmax">
                   {isLoadingWind ? 'Updating...' : unit === 'F' ? 'mph' : 'km/h'}
                 </span>
+              </div>
+            )}
+            {favorites.some((f) => !isSameCoords(f, location)) && (
+              <div className="radar-legend-card">
+                <span className="legend-fav-dot" aria-hidden="true" />
+                <span className="legend-minmax">Saved cities</span>
               </div>
             )}
           </div>

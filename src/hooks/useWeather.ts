@@ -135,6 +135,49 @@ export function useWeather() {
     await loadWeatherForTarget(activeTarget, true);
   }, [activeTarget, loadWeatherForTarget, locateAndLoad]);
 
+  const refreshRef = useRef(refreshWeather);
+  const lastFetchedMsRef = useRef<number>(0);
+
+  useEffect(() => {
+    refreshRef.current = refreshWeather;
+  }, [refreshWeather]);
+
+  useEffect(() => {
+    if (weather?.fetchedAt) {
+      const parsed = Date.parse(weather.fetchedAt);
+      if (!Number.isNaN(parsed)) {
+        lastFetchedMsRef.current = parsed;
+      }
+    }
+  }, [weather?.fetchedAt]);
+
+  // Auto-refresh every 15 minutes and catch up when returning to a stale tab
+  useEffect(() => {
+    const AUTO_REFRESH_MS = 15 * 60 * 1000;
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshRef.current();
+      }
+    }, AUTO_REFRESH_MS);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        lastFetchedMsRef.current > 0 &&
+        Date.now() - lastFetchedMsRef.current >= AUTO_REFRESH_MS
+      ) {
+        refreshRef.current();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   useEffect(() => {
     locateAndLoad();
     return () => {

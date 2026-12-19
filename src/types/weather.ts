@@ -46,6 +46,7 @@ export interface CurrentConditions {
   tempC: number;
   feelsLikeC?: number;
   humidity?: number;
+  dewPointC?: number;
   windSpeedMs?: number;
   windDirectionDeg?: number;
   pressureHpa?: number;
@@ -53,6 +54,26 @@ export interface CurrentConditions {
   uvIndex?: number;
   cloudCover?: number;
   condition: WeatherCondition;
+}
+
+export interface AirQualityData {
+  usAqi?: number;
+  europeanAqi?: number;
+  pm25?: number;
+  pm10?: number;
+  ozone?: number;
+  nitrogenDioxide?: number;
+  sulphurDioxide?: number;
+  carbonMonoxide?: number;
+}
+
+export interface WeatherAlert {
+  id: string;
+  event: string;
+  description: string;
+  severity: 'info' | 'advisory' | 'warning';
+  source: string;
+  endsAt?: string;
 }
 
 export interface HourlyPoint {
@@ -84,6 +105,8 @@ export interface WeatherBundle {
   source: 'openweather' | 'open-meteo';
   fetchedAt: string;
   current: CurrentConditions;
+  airQuality?: AirQualityData;
+  alerts?: WeatherAlert[];
   today: {
     highC: number;
     lowC: number;

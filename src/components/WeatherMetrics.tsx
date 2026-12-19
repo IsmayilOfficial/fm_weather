@@ -1,10 +1,12 @@
-import { Compass, Droplets, Eye, Gauge, Sun, Thermometer, Wind } from 'lucide-react';
+import { Cloud, Compass, Droplets, Eye, Gauge, Sun, Thermometer, Wind } from 'lucide-react';
 import { CurrentConditions, TemperatureUnit } from '../types/weather';
 import {
   formatTemp,
   formatVisibility,
   formatWindSpeed,
+  getCloudCoverNote,
   getCompassDirection,
+  getDewPointNote,
   getHumidityNote,
   getPressureNote,
   getUvCategory,
@@ -22,9 +24,18 @@ export function WeatherMetrics({ current, unit }: WeatherMetricsProps) {
   const hasUv = typeof current.uvIndex === 'number';
   const hasPressure = typeof current.pressureHpa === 'number';
   const hasVisibility = typeof current.visibilityMeters === 'number';
+  const hasDewPoint = typeof current.dewPointC === 'number';
+  const hasCloudCover = typeof current.cloudCover === 'number';
 
   const hasAnyMetric =
-    hasFeelsLike || hasHumidity || hasWind || hasUv || hasPressure || hasVisibility;
+    hasFeelsLike ||
+    hasHumidity ||
+    hasWind ||
+    hasUv ||
+    hasPressure ||
+    hasVisibility ||
+    hasDewPoint ||
+    hasCloudCover;
 
   if (!hasAnyMetric) return null;
 
@@ -169,6 +180,39 @@ export function WeatherMetrics({ current, unit }: WeatherMetricsProps) {
               <span className="metric-unit"> {visMeta.unitLabel}</span>
             </div>
             <p className="metric-note">{visMeta.note}</p>
+          </article>
+        )}
+
+        {hasDewPoint && (
+          <article className="glass-card metric-card">
+            <div className="metric-head">
+              <Droplets size={15} className="metric-icon" aria-hidden="true" />
+              <span className="metric-label">Dew Point</span>
+            </div>
+            <div className="metric-value tabular-nums">
+              {formatTemp(current.dewPointC!, unit)}
+            </div>
+            <p className="metric-note">{getDewPointNote(current.dewPointC!)}</p>
+          </article>
+        )}
+
+        {hasCloudCover && (
+          <article className="glass-card metric-card">
+            <div className="metric-head">
+              <Cloud size={15} className="metric-icon" aria-hidden="true" />
+              <span className="metric-label">Cloud Cover</span>
+            </div>
+            <div className="metric-value tabular-nums">
+              {Math.round(current.cloudCover!)}
+              <span className="metric-unit">%</span>
+            </div>
+            <div className="metric-bar-track" aria-hidden="true">
+              <div
+                className="metric-bar-fill cloud-fill"
+                style={{ width: `${Math.min(Math.max(current.cloudCover!, 0), 100)}%` }}
+              />
+            </div>
+            <p className="metric-note">{getCloudCoverNote(current.cloudCover!)}</p>
           </article>
         )}
       </div>

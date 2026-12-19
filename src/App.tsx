@@ -1,10 +1,12 @@
 import { Info, LocateFixed } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AirQualityCard } from './components/AirQualityCard';
 import { ErrorState } from './components/ErrorState';
 import { Header } from './components/Header';
 import { HourlyForecast } from './components/HourlyForecast';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { SunriseSunset } from './components/SunriseSunset';
+import { WeatherAlertBanner } from './components/WeatherAlertBanner';
 import { WeatherHero } from './components/WeatherHero';
 import { WeatherMetrics } from './components/WeatherMetrics';
 import { WeatherRadarModal } from './components/WeatherRadarModal';
@@ -118,6 +120,13 @@ export default function App() {
               </div>
             )}
 
+            {weather.alerts && weather.alerts.length > 0 && (
+              <WeatherAlertBanner
+                alerts={weather.alerts}
+                locationKey={`${weather.location.latitude.toFixed(2)}_${weather.location.longitude.toFixed(2)}`}
+              />
+            )}
+
             <WeatherHero
               weather={weather}
               unit={unit}
@@ -139,6 +148,7 @@ export default function App() {
 
               <div className="col-secondary">
                 <WeatherMetrics current={weather.current} unit={unit} />
+                <AirQualityCard airQuality={weather.airQuality} />
                 <SunriseSunset
                   sunriseIso={weather.today.sunriseIso}
                   sunsetIso={weather.today.sunsetIso}
@@ -161,6 +171,8 @@ export default function App() {
                   minute: '2-digit',
                 })}
               </span>
+              <span aria-hidden="true">·</span>
+              <span>Auto-updates every 15 min</span>
             </footer>
           </div>
         ) : null}
@@ -172,6 +184,8 @@ export default function App() {
           onClose={() => setIsRadarOpen(false)}
           location={weather.location}
           currentTempC={weather.current.tempC}
+          favorites={favorites}
+          onSelectCity={selectCity}
           theme={theme}
           unit={unit}
         />

@@ -2130,6 +2130,365 @@ input {
   color: var(--text-muted);
 }
 
+/* Favorite City Pins on Radar Map */
+.radar-fav-marker {
+  background: transparent;
+  border: none;
+}
+
+.radar-fav-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-6px, -50%);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.radar-fav-dot,
+.legend-fav-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fbbf24;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(2, 6, 23, 0.5);
+  flex-shrink: 0;
+}
+
+.radar-fav-label {
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.25);
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.radar-fav-pin:hover .radar-fav-label {
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.radar-fav-label strong {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--accent-primary);
+  margin-left: 2px;
+}
+
+/* ==========================================================================
+   Cloud Cover Metric Bar
+   ========================================================================== */
+
+.cloud-fill {
+  background: linear-gradient(90deg, #94a3b8, #38bdf8);
+}
+
+/* ==========================================================================
+   Air Quality Card & Pollutant Breakdown
+   ========================================================================== */
+
+.aqi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aqi-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aqi-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aqi-score-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aqi-score {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--text-primary);
+}
+
+.aqi-status {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.aqi-tone-good {
+  color: #10b981;
+}
+.aqi-tone-moderate {
+  color: #f59e0b;
+}
+.aqi-tone-sensitive {
+  color: #fb923c;
+}
+.aqi-tone-unhealthy {
+  color: #f87171;
+}
+.aqi-tone-hazardous {
+  color: #e879f9;
+}
+
+.aqi-scale-note,
+.aqi-secondary-index {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.aqi-spectrum-track {
+  position: relative;
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #10b981 0%,
+    #f59e0b 25%,
+    #fb923c 50%,
+    #f87171 75%,
+    #a855f7 100%
+  );
+}
+
+.aqi-spectrum-marker {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--bg-canvas);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
+}
+
+.aqi-advice {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.pollutant-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pollutant-cell {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pollutant-symbol {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pollutant-value {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pollutant-unit {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Subtle Auto-Dismissible Weather Alert Banner
+   ========================================================================== */
+
+.alert-toast {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 10px 14px;
+  animation: fadeSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.alert-info {
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+}
+
+.alert-advisory {
+  border-color: color-mix(in srgb, #f59e0b 40%, transparent);
+}
+
+.alert-warning {
+  border-color: color-mix(in srgb, #fb7185 45%, transparent);
+}
+
+.alert-toast-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.alert-toast-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.alert-toast-icon {
+  flex-shrink: 0;
+  color: var(--accent-primary);
+}
+
+.alert-advisory .alert-toast-icon {
+  color: #f59e0b;
+}
+
+.alert-warning .alert-toast-icon {
+  color: #fb7185;
+}
+
+.alert-toast-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.alert-toast-title {
+  font-weight: 600;
+}
+
+.alert-toast-sep,
+.alert-toast-source {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.alert-toast-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.alert-toast-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.alert-toast-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.alert-chevron-rotated {
+  transform: rotate(180deg);
+}
+
+.alert-toast-desc {
+  margin: 8px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.alert-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+}
+
+.alert-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--accent-primary);
+  opacity: 0.55;
+  animation-name: alertCountdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.alert-advisory .alert-progress-bar {
+  background: #f59e0b;
+}
+
+.alert-warning .alert-progress-bar {
+  background: #fb7185;
+}
+
+.alert-progress-bar.is-paused {
+  animation-play-state: paused;
+}
+
+@keyframes alertCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .pollutant-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ==========================================================================
    Animations & Reduced Motion
    ========================================================================== */

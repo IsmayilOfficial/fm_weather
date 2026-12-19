@@ -1,9 +1,12 @@
 import {
+  AirQualityData,
+  CurrentConditions,
   DailyForecastItem,
   FavoriteCity,
   FavoriteWeatherSnapshot,
   HourlyPoint,
   LocationInfo,
+  WeatherAlert,
   WeatherBundle,
 } from '../types/weather';
 import { formatHourLabel } from '../utils/temperature';
@@ -26,6 +29,7 @@ interface OpenMeteoResponse {
     time: string;
     temperature_2m: number;
     relative_humidity_2m?: number;
+    dew_point_2m?: number;
     apparent_temperature?: number;
     is_day: number;
     weather_code: number;
@@ -83,7 +87,7 @@ async function fetchFromOpenWeatherOneCall(
   apiKey: string,
   params: FetchWeatherParams
 ): Promise<WeatherBundle | null> {
-  const url = `https://api.openweathermap.org/data/2.5/onecall?lat=${params.latitude}&lon=${params.longitude}&exclude=minutely,alerts&appid=${encodeURIComponent(apiKey)}&units=metric`;
+  const url = `https://api.openweathermap.org/data/2.5/onecall?lat=${params.latitude}&lon=${params.longitude}&exclude=minutely&appid=${encodeURIComponent(apiKey)}&units=metric`;
   const res = await fetch(url, { signal: params.signal });
   if (!res.ok) return null;
 
@@ -147,6 +151,17 @@ async function fetchFromOpenWeatherOneCall(
     };
   });
 
+  const alerts: WeatherAlert[] = Array.isArray(data.alerts)
+    ? data.alerts.slice(0, 3).map((a: Record<string, unknown>, idx: number) => ({
+        id: `owm_${String(a.start ?? idx)}_${idx}`,
+        event: String(a.event || 'Weather Advisory'),
+        description: String(a.description || '').trim(),
+        severity: 'warning' as const,
+        source: String(a.sender_name || 'OpenWeather'),
+        endsAt: typeof a.end === 'number' ? unixToLocalIso(a.end, offsetSec) : undefined,
+      }))
+    : [];
+
   return {
     location: {
       name: params.knownLocation?.name || 'Current Location',
@@ -164,6 +179,7 @@ async function fetchFromOpenWeatherOneCall(
       tempC: Number(data.current.temp),
       feelsLikeC: typeof data.current.feels_like === 'number' ? data.current.feels_like : undefined,
       humidity: typeof data.current.humidity === 'number' ? data.current.humidity : undefined,
+      dewPointC: typeof data.current.dew_point === 'number' ? data.current.dew_point : undefined,
       windSpeedMs: typeof data.current.wind_speed === 'number' ? data.current.wind_speed : undefined,
       windDirectionDeg: typeof data.current.wind_deg === 'number' ? data.current.wind_deg : undefined,
       pressureHpa: typeof data.current.pressure === 'number' ? data.current.pressure : undefined,
@@ -172,6 +188,7 @@ async function fetchFromOpenWeatherOneCall(
       cloudCover: typeof data.current.clouds === 'number' ? data.current.clouds : undefined,
       condition: currentCondition,
     },
+    alerts: alerts.length > 0 ? alerts : undefined,
     today: {
       highC: daily[0].highC,
       lowC: daily[0].lowC,
@@ -187,7 +204,7 @@ async function fetchFromOpenWeatherOneCall(
 async function fetchFromOpenMeteo(params: FetchWeatherParams): Promise<WeatherBundle> {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${params.latitude}&longitude=${params.longitude}` +
-    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,cloud_cover` +
+    `&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,cloud_cover` +
     `&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,visibility,uv_index,is_day` +
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max` +
     `&wind_speed_unit=ms&timezone=auto&forecast_days=7`;
@@ -257,6 +274,7 @@ async function fetchFromOpenMeteo(params: FetchWeatherParams): Promise<WeatherBu
       tempC: data.current.temperature_2m,
       feelsLikeC: data.current.apparent_temperature,
       humidity: data.current.relative_humidity_2m,
+      dewPointC: data.current.dew_point_2m,
       windSpeedMs: data.current.wind_speed_10m,
       windDirectionDeg: data.current.wind_direction_10m,
       pressureHpa: data.current.surface_pressure,
@@ -277,19 +295,135 @@ async function fetchFromOpenMeteo(params: FetchWeatherParams): Promise<WeatherBu
   };
 }
 
+async function fetchAirQuality(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal
+): Promise<AirQualityData | undefined> {
+  try {
+    const url =
+      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}` +
+      `&current=us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return undefined;
+    const data = await res.json();
+    const cur = data?.current;
+    if (!cur) return undefined;
+
+    const aqi: AirQualityData = {
+      usAqi: typeof cur.us_aqi === 'number' ? cur.us_aqi : undefined,
+      europeanAqi: typeof cur.european_aqi === 'number' ? cur.european_aqi : undefined,
+      pm25: typeof cur.pm2_5 === 'number' ? cur.pm2_5 : undefined,
+      pm10: typeof cur.pm10 === 'number' ? cur.pm10 : undefined,
+      ozone: typeof cur.ozone === 'number' ? cur.ozone : undefined,
+      nitrogenDioxide: typeof cur.nitrogen_dioxide === 'number' ? cur.nitrogen_dioxide : undefined,
+      sulphurDioxide: typeof cur.sulphur_dioxide === 'number' ? cur.sulphur_dioxide : undefined,
+      carbonMonoxide: typeof cur.carbon_monoxide === 'number' ? cur.carbon_monoxide : undefined,
+    };
+
+    const hasAnyValue = Object.values(aqi).some((v) => typeof v === 'number');
+    return hasAnyValue ? aqi : undefined;
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    return undefined;
+  }
+}
+
+function deriveConditionAlerts(
+  current: CurrentConditions,
+  airQuality?: AirQualityData
+): WeatherAlert[] {
+  const derived: WeatherAlert[] = [];
+
+  if (current.condition.category === 'thunderstorm') {
+    derived.push({
+      id: 'derived_thunderstorm',
+      event: 'Thunderstorm Advisory',
+      description: 'Active thunderstorm conditions reported nearby. Consider staying indoors away from open areas.',
+      severity: 'warning',
+      source: 'Live Conditions',
+    });
+  } else if (
+    current.condition.code === 65 ||
+    current.condition.code === 66 ||
+    current.condition.code === 67 ||
+    current.condition.code === 75 ||
+    current.condition.code === 82 ||
+    current.condition.code === 86
+  ) {
+    derived.push({
+      id: `derived_precip_${current.condition.code}`,
+      event: `${current.condition.label} Advisory`,
+      description: 'Heavy or freezing precipitation is active. Reduced visibility and slick surfaces are possible.',
+      severity: 'advisory',
+      source: 'Live Conditions',
+    });
+  }
+
+  if (typeof current.windSpeedMs === 'number' && current.windSpeedMs >= 13.9) {
+    derived.push({
+      id: 'derived_wind',
+      event: 'Strong Wind Advisory',
+      description: `Sustained winds around ${Math.round(current.windSpeedMs * 3.6)} km/h (${Math.round(current.windSpeedMs * 2.237)} mph). Secure loose outdoor items.`,
+      severity: 'advisory',
+      source: 'Live Conditions',
+    });
+  }
+
+  if (typeof current.uvIndex === 'number' && current.uvIndex >= 8) {
+    derived.push({
+      id: 'derived_uv',
+      event: 'High UV Advisory',
+      description: `Current UV index is ${current.uvIndex.toFixed(1)}. Use SPF 30+, sunglasses, and seek shade during peak hours.`,
+      severity: 'info',
+      source: 'Live Conditions',
+    });
+  }
+
+  if (typeof airQuality?.usAqi === 'number' && airQuality.usAqi >= 101) {
+    derived.push({
+      id: 'derived_aqi',
+      event: 'Air Quality Advisory',
+      description: `US AQI is elevated at ${Math.round(airQuality.usAqi)}. Sensitive groups should consider limiting prolonged outdoor exertion.`,
+      severity: airQuality.usAqi >= 151 ? 'warning' : 'advisory',
+      source: 'Air Quality Monitor',
+    });
+  }
+
+  return derived;
+}
+
 export async function fetchWeatherBundle(params: FetchWeatherParams): Promise<WeatherBundle> {
   const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY as string | undefined;
 
+  const airQualityPromise = fetchAirQuality(params.latitude, params.longitude, params.signal);
+
+  let bundle: WeatherBundle | null = null;
   if (apiKey && apiKey.trim().length > 0) {
     try {
-      const owmBundle = await fetchFromOpenWeatherOneCall(apiKey.trim(), params);
-      if (owmBundle) return owmBundle;
+      bundle = await fetchFromOpenWeatherOneCall(apiKey.trim(), params);
     } catch (err) {
       if ((err as Error).name === 'AbortError') throw err;
     }
   }
 
-  return fetchFromOpenMeteo(params);
+  if (!bundle) {
+    bundle = await fetchFromOpenMeteo(params);
+  }
+
+  const airQuality = await airQualityPromise;
+  if (airQuality) {
+    bundle.airQuality = airQuality;
+  }
+
+  const existingAlerts = bundle.alerts ?? [];
+  const derivedAlerts = existingAlerts.length > 0 ? [] : deriveConditionAlerts(bundle.current, airQuality);
+  const combinedAlerts = [...existingAlerts, ...derivedAlerts];
+  if (combinedAlerts.length > 0) {
+    bundle.alerts = combinedAlerts;
+  }
+
+  return bundle;
 }
 
 const snapshotCache = new Map<string, FavoriteWeatherSnapshot>();

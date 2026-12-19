@@ -79,6 +79,61 @@ export function getPressureNote(hpa: number): string {
   return 'High pressure ridge';
 }
 
+export function getDewPointNote(dewPointC: number): string {
+  if (dewPointC < 10) return 'Crisp and dry';
+  if (dewPointC < 16) return 'Comfortable air';
+  if (dewPointC < 20) return 'Slightly humid';
+  if (dewPointC < 24) return 'Muggy conditions';
+  return 'Oppressive humidity';
+}
+
+export function getCloudCoverNote(cover: number): string {
+  if (cover < 15) return 'Mostly clear sky';
+  if (cover < 45) return 'Scattered clouds';
+  if (cover < 80) return 'Broken cloud deck';
+  return 'Dense overcast cover';
+}
+
+export function getAqiCategory(aqi: number): {
+  label: string;
+  advice: string;
+  tone: 'good' | 'moderate' | 'sensitive' | 'unhealthy' | 'hazardous';
+} {
+  if (aqi <= 50) {
+    return {
+      label: 'Good',
+      advice: 'Clean air ideal for outdoor activity.',
+      tone: 'good',
+    };
+  }
+  if (aqi <= 100) {
+    return {
+      label: 'Moderate',
+      advice: 'Acceptable air quality; unusually sensitive groups should pace exertion.',
+      tone: 'moderate',
+    };
+  }
+  if (aqi <= 150) {
+    return {
+      label: 'Sensitive',
+      advice: 'Sensitive individuals should limit prolonged outdoor exertion.',
+      tone: 'sensitive',
+    };
+  }
+  if (aqi <= 200) {
+    return {
+      label: 'Unhealthy',
+      advice: 'Everyone may feel effects; consider reducing outdoor activity.',
+      tone: 'unhealthy',
+    };
+  }
+  return {
+    label: 'Very Unhealthy',
+    advice: 'Avoid prolonged outdoor exposure when possible.',
+    tone: 'hazardous',
+  };
+}
+
 export function formatTimeFromIso(iso: string): string {
   const match = iso.match(/T(\d{2}):(\d{2})/);
   if (match) {
