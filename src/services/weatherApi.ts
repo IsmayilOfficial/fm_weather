@@ -301,6 +301,7 @@ async function fetchAirQuality(
   signal?: AbortSignal
 ): Promise<AirQualityData | undefined> {
   try {
+    if (signal?.aborted) return undefined;
     const url =
       `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}` +
       `&current=us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone`;
@@ -323,8 +324,7 @@ async function fetchAirQuality(
 
     const hasAnyValue = Object.values(aqi).some((v) => typeof v === 'number');
     return hasAnyValue ? aqi : undefined;
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err;
+  } catch {
     return undefined;
   }
 }
@@ -396,22 +396,23 @@ function deriveConditionAlerts(
 export async function fetchWeatherBundle(params: FetchWeatherParams): Promise<WeatherBundle> {
   const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY as string | undefined;
 
-  const airQualityPromise = fetchAirQuality(params.latitude, params.longitude, params.signal);
-
-  let bundle: WeatherBundle | null = null;
-  if (apiKey && apiKey.trim().length > 0) {
-    try {
-      bundle = await fetchFromOpenWeatherOneCall(apiKey.trim(), params);
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') throw err;
+  const primaryPromise = (async (): Promise<WeatherBundle> => {
+    if (apiKey && apiKey.trim().length > 0) {
+      try {
+        const owmBundle = await fetchFromOpenWeatherOneCall(apiKey.trim(), params);
+        if (owmBundle) return owmBundle;
+      } catch (err) {
+        if (params.signal?.aborted || (err as Error)?.name === 'AbortError') throw err;
+      }
     }
-  }
+    return fetchFromOpenMeteo(params);
+  })();
 
-  if (!bundle) {
-    bundle = await fetchFromOpenMeteo(params);
-  }
+  const [bundle, airQuality] = await Promise.all([
+    primaryPromise,
+    fetchAirQuality(params.latitude, params.longitude, params.signal),
+  ]);
 
-  const airQuality = await airQualityPromise;
   if (airQuality) {
     bundle.airQuality = airQuality;
   }
