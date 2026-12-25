@@ -3,5 +3,8 @@
   "description": "Atmospheric weather dashboard with live conditions, 24-hour temperature trends, 7-day forecasts, solar arc tracking, and dual dark/light themes.",
   "requestFramePermissions": [
     "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }

@@ -1,6 +1,7 @@
 import { Info, LocateFixed } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AirQualityCard } from './components/AirQualityCard';
+import { AiWeatherSummary } from './components/AiWeatherSummary';
 import { ErrorState } from './components/ErrorState';
 import { Header } from './components/Header';
 import { HourlyForecast } from './components/HourlyForecast';
@@ -144,6 +145,7 @@ export default function App() {
                   currentTempC={weather.current.tempC}
                   unit={unit}
                 />
+                <AiWeatherSummary weather={weather} />
               </div>
 
               <div className="col-secondary">
